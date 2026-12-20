@@ -8,6 +8,7 @@ void testPlayersMain();
 void testHumanPolicyMain();
 void testSimulatorMain();
 void testExpectedMain();
+void testAIpolicyMain();
 
 void runTests(){  
   coreTestsMain();
@@ -18,6 +19,7 @@ void runTests(){
   testHumanPolicyMain();
   testSimulatorMain();
   testExpectedMain();
+  testAIpolicyMain();
   
   std::cout << "All test passed!! \n";
 }

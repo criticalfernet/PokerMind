@@ -23,6 +23,7 @@ private:
   size_t playerIndex = 0;
   std::unordered_map<size_t, OpponentModel> opponents;
 
+  std::vector<double> getWeights(const DecisionContext& context) const;
   void updateOpponentModel(size_t opponentIndex,const RevealedHand& hand);
 
   Decision evaluate(const DecisionContext& context);
