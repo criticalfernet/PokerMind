@@ -1,12 +1,43 @@
 #include "aiPolicy.h"
+#include "MonteCarlo/BestHands.h"
 #include "MonteCarlo/expected.h"
 
 #include <algorithm>
 #include <cmath>
 
+std::vector<Card> boardAtStreet(const std::vector<Card>& communityCards,Street street) {
+  size_t count = 0;
+
+  switch (street) {
+    case Street::PreFlop: count = 0; break;
+    case Street::Flop:    count = 3; break;
+    case Street::Turn:    count = 4; break;
+    case Street::River:   count = 5; break;
+    default:              count = 5; break;
+  }
+
+  count = std::min(count, communityCards.size());
+
+  return {communityCards.begin(),communityCards.begin() + count};
+}
+
 Decision AIPolicy::decide(const DecisionContext& context) {
+  playerIndex = context.playerIndex;
+  actionHistory = context.actionHistory;
   return selectAction(context);
 }
+
+double AIPolicy::getStrength(const RevealedHand& revealed,Street street) const {
+  const auto board = boardAtStreet(revealed.hand.getCommCards(),street);
+
+  Hand currentHand(revealed.hand.getHoleCards(),board);
+
+  auto possibleHands = getPossibleHands(currentHand);
+  possibleHands = sortPossibleHands(possibleHands, board);
+
+  return getHandWeight(revealed.hand.getHoleCards(),possibleHands);
+}
+
 
 Decision AIPolicy::selectAction(const DecisionContext& context) {
   return evaluate(context);
@@ -123,7 +154,12 @@ Decision AIPolicy::evaluate(const DecisionContext& context) {
     return bestAction;
   }
 
-  const std::vector<double> raiseSizes = {0.5, 1.0, 2.0};
+  const std::vector<double> raiseSizes = {
+    0.1, 0.2, 0.3, 0.4,
+    0.5, 0.65, 0.8,
+    1.0, 1.25, 1.5,
+    2.0, 2.5, 3.0, 4.0
+  };
 
   for (double size : raiseSizes) {
     const int raiseIncrement = std::max(1,static_cast<int>(std::round(context.pot * size)));
@@ -156,8 +192,55 @@ void AIPolicy::revealHands(size_t playerIndex,const std::vector<RevealedHand>& h
     if (hand.playerIndex == playerIndex) continue;
     updateOpponentModel(hand.playerIndex, hand);
   }
+  actionHistory.clear();
 }
 
-void AIPolicy::updateOpponentModel(size_t opponentIndex,const RevealedHand& hand){
-  return;
+void AIPolicy::updateOpponentModel(size_t opponentIndex,const RevealedHand& hand) {
+  auto& model = opponents[opponentIndex];
+
+  constexpr double WEAK_THRESHOLD = 0.3;
+  constexpr double STRONG_THRESHOLD = 0.7;
+
+  for (const auto& action : actionHistory) {
+    if (action.playerIndex != opponentIndex) continue;
+    if (action.street == Street::PreFlop) continue;
+
+    const double strength = getStrength(hand, action.street);
+
+    const bool weak = strength < WEAK_THRESHOLD;
+    const bool strong = strength > STRONG_THRESHOLD;
+
+    if (action.toCall > 0) {
+      if (action.action == Action::Fold) {
+        model.foldAlpha += 1.0;
+      } else if (
+        action.action == Action::Call || action.action == Action::Raise || action.action == Action::Allin
+      ) {
+        model.foldBeta += 1.0;
+      }
+    }
+
+
+    if (action.action == Action::Raise || action.action == Action::Allin) {
+      if (weak) {
+        model.bluffAlpha += 1.0;
+      } else if (strong) {
+        model.bluffBeta += 1.0;
+      }
+    }
+
+    if (strong && action.toCall > 0) {
+      if (
+        action.action == Action::Call ||
+        action.action == Action::Fold
+      ) {
+        model.fearAlpha += 1.0;
+      } else if (
+        action.action == Action::Raise ||
+        action.action == Action::Allin
+      ) {
+        model.fearBeta += 1.0;
+      }
+    }
+  }
 }

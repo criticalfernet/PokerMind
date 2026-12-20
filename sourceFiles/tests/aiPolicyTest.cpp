@@ -107,6 +107,9 @@ void testValidAction() {
   assert(decision.action != Action::None);
 }
 
+void testAIPolicyFold();
+void testAIPolicyBluffFear();
+
 void testAIpolicyMain(){
   std::cout << "Running All AI Policy Tests\n";
 
@@ -116,4 +119,6 @@ void testAIpolicyMain(){
   testShortStackDecision();
   testRaiseWithinStack();
   testValidAction();
+  testAIPolicyFold();
+  testAIPolicyBluffFear();
 }
