@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -O3 -march=native -std=c++23 -Wall -Wextra  -IsourceFiles
+CXXFLAGS = -O3 -march=native -std=c++23 -Wall -Wextra -g -MMD -MP -IsourceFiles
 
 
 SOURCES := $(shell find sourceFiles -type f -name '*.cpp')

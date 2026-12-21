@@ -2,6 +2,7 @@
 
 #include <vector>
 #include <unordered_map>
+#include <random>
 
 #include "decisionPolicy.h"
 
@@ -18,17 +19,23 @@ struct OpponentModel {
   double fearBeta = 2.0;
 };
 
+struct ActionCandidate {
+  Decision decision;
+  double expectedValue;
+};
+
 class AIPolicy : public DecisionPolicy{
 private:
   double getStrength(const RevealedHand& revealed,Street street) const;
   
-  Decision evaluate(const DecisionContext& context);
+  std::vector<ActionCandidate> evaluate(const DecisionContext& context);
   double evaluateCall(const DecisionContext& context);
   double evaluateRaise(const DecisionContext& context,int raiseAmount);
   
   Decision selectAction(const DecisionContext& context);
   
 protected:
+  std::mt19937 rng{std::random_device{}()};
   std::unordered_map<size_t, OpponentModel> opponents;
   std::vector<HandAction> actionHistory;
   std::vector<double> getWeights(const DecisionContext& context) const;

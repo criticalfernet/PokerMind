@@ -38,13 +38,48 @@ double AIPolicy::getStrength(const RevealedHand& revealed,Street street) const {
   return getHandWeight(revealed.hand.getHoleCards(),possibleHands);
 }
 
-
 Decision AIPolicy::selectAction(const DecisionContext& context) {
-  return evaluate(context);
-}
+  auto candidates = evaluate(context);
 
-#include <algorithm>
-#include <cmath>
+  if (candidates.empty()) {
+    return {Action::None, 0};
+  }
+
+  constexpr double TOLERANCE = 0.15;
+
+  const double bestEV = std::max_element(
+    candidates.begin(),
+    candidates.end(),
+    [](const auto& a, const auto& b) {
+      return a.expectedValue < b.expectedValue;
+    }
+  )->expectedValue;
+
+  const double threshold =
+    bestEV - TOLERANCE * std::abs(bestEV);
+
+  std::vector<ActionCandidate> eligible;
+  for (const auto& candidate : candidates) {
+    if (candidate.expectedValue >= threshold) {
+      eligible.push_back(candidate);
+    }
+  }
+
+  const double temperature = std::max(1.0, 0.05 * std::abs(bestEV));
+
+  std::vector<double> probabilities;
+  probabilities.reserve(eligible.size());
+
+  for (const auto& candidate : eligible) {
+    probabilities.push_back(
+      std::exp((candidate.expectedValue - bestEV) / temperature)
+    );
+  }
+
+  std::discrete_distribution<size_t> distribution(probabilities.begin(),probabilities.end());
+
+  return eligible[distribution(rng)].decision;
+}
 
 std::vector<double> AIPolicy::getWeights(const DecisionContext& context) const {
   constexpr double EPSILON = 1e-6;
@@ -195,31 +230,43 @@ double AIPolicy::evaluateRaise(const DecisionContext& context, int raiseAmount) 
   );
 }
 
-Decision AIPolicy::evaluate(const DecisionContext& context) {
-  if (!context.canPlay) return {Action::None, 0};
+std::vector<ActionCandidate> AIPolicy::evaluate(const DecisionContext& context) {
+  std::vector<ActionCandidate> candidates;
 
-  Decision bestAction{Action::Fold, 0};
-  double bestEV = 0.0;
+  if (!context.canPlay) {
+    candidates.push_back({{Action::None, 0}, 0.0});
+    return candidates;
+  }
 
   if (context.toCall == 0) {
-    bestAction = {Action::Check, 0};
-    bestEV = std::max(0.0, evaluateCall(context));
+    candidates.push_back({
+      {Action::Check, 0},
+      std::max(0.0, evaluateCall(context))
+    });
   } else {
+    candidates.push_back({
+      {Action::Fold, 0},
+      0.0
+    });
+
     const double callEV = evaluateCall(context);
 
-    if (callEV > bestEV) {
-      bestEV = callEV;
-
-      if (context.money <= context.toCall) {
-        bestAction = {Action::Allin, 0};
-      } else {
-        bestAction = {Action::Call, context.toCall};
-      }
+    if (context.money <= context.toCall) {
+      candidates.push_back({
+        {Action::Allin, 0},
+        callEV
+      });
+      return candidates;
     }
+
+    candidates.push_back({
+      {Action::Call, context.toCall},
+      callEV
+    });
   }
 
   if (context.money <= context.toCall) {
-    return bestAction;
+    return candidates;
   }
 
   const std::vector<double> raiseSizes = {
@@ -237,22 +284,22 @@ Decision AIPolicy::evaluate(const DecisionContext& context) {
 
     const double raiseEV = evaluateRaise(context,raiseIncrement);
 
-    if (raiseEV > bestEV) {
-      bestEV = raiseEV;
-      bestAction = {Action::Raise, totalAmount};
-    }
+    candidates.push_back({
+      {Action::Raise, totalAmount},
+      raiseEV
+    });
   }
 
   const int allinIncrement = context.money - context.toCall;
 
   const double allinEV = evaluateRaise(context,allinIncrement);
 
-  if (allinEV > bestEV) {
-    bestEV = allinEV;
-    bestAction = {Action::Allin, 0};
-  }
+  candidates.push_back({
+    {Action::Allin, 0},
+    allinEV
+  });
 
-  return bestAction;
+  return candidates;
 }
 
 void AIPolicy::revealHands(size_t playerIndex,const std::vector<RevealedHand>& hands) {
