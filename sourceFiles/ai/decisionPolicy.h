@@ -30,6 +30,7 @@ struct HandAction {
 
     int potBefore = 0;
     int toCall = 0;
+    int moneyBefore = 0;
 };
 
 struct DecisionContext {

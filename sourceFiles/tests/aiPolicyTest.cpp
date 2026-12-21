@@ -107,6 +107,7 @@ void testValidAction() {
   assert(decision.action != Action::None);
 }
 
+
 void testAIPolicyFold();
 void testAIPolicyBluffFear();
 

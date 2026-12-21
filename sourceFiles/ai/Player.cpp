@@ -15,10 +15,15 @@ void Player::resetForHand() {
 HandAction Player::play(size_t playerIndex,int pot,int currentBet,size_t totalPlayers,Street street,const Hand& hand,
 std::vector<HandAction>& action){
   DecisionContext ctx = makeDecisionContext(playerIndex,pot,currentBet,totalPlayers,street,hand,action);
+
+  const int moneyBefore = money;
+
   Decision decision = policy->decide(ctx);
   actDecision(decision);
 
-  return {playerIndex,decision.action, decision.amount,street,pot,currentBet-bet};
+  const int actualAmount = moneyBefore - money;
+
+  return {playerIndex,decision.action, actualAmount,street,pot,currentBet-bet, moneyBefore};
 }
 
 void Player::actDecision(const Decision& decision) {

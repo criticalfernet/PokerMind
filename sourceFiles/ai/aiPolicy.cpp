@@ -43,8 +43,30 @@ Decision AIPolicy::selectAction(const DecisionContext& context) {
   return evaluate(context);
 }
 
+#include <algorithm>
+#include <cmath>
+
 std::vector<double> AIPolicy::getWeights(const DecisionContext& context) const {
+  constexpr double EPSILON = 1e-6;
+  constexpr double ACTION_SCALE = 0.25;
+
+  auto clampProbability = [&](double p) {
+    return std::clamp(p, EPSILON, 1.0 - EPSILON);
+  };
+
+  auto logit = [&](double p) {
+    p = clampProbability(p);
+    return std::log(p / (1.0 - p));
+  };
+
+  auto sigmoid = [](double x) {
+    return 1.0 / (1.0 + std::exp(-x));
+  };
+
   std::vector<double> weights;
+  if (context.totalPlayers == 0) {
+    return weights;
+  }
   weights.reserve(context.totalPlayers - 1);
 
   for (size_t i = 0; i < context.totalPlayers; i++) {
@@ -54,9 +76,55 @@ std::vector<double> AIPolicy::getWeights(const DecisionContext& context) const {
 
     auto it = opponents.find(i);
 
-    weights.push_back(
-      it != opponents.end() ? it->second.handWeight : 0.5
-    );
+    if (it == opponents.end()) {
+      weights.push_back(0.5);
+      continue;
+    }
+
+    const auto& model = it->second;
+
+    const double foldRate = model.foldAlpha / (model.foldAlpha + model.foldBeta);
+    const double bluffRate = model.bluffAlpha / (model.bluffAlpha + model.bluffBeta);
+    const double fearRate = model.fearAlpha / (model.fearAlpha + model.fearBeta);
+
+    double score = logit(model.handWeight);
+
+    for (const auto& action : context.actionHistory) {
+      if (action.playerIndex != i || action.street == Street::PreFlop) continue;
+
+      const double commitment = std::clamp(
+        static_cast<double>(action.amount) / action.moneyBefore,
+        0.0, 1.0
+      );
+      const double effectiveBluffRate = bluffRate * (1.0 - 0.75 * commitment);
+
+      switch (action.action) {
+        case Action::Fold:
+          if (action.toCall > 0) {
+            score -= ACTION_SCALE * (1.0 - foldRate);
+            score += ACTION_SCALE * (fearRate - 0.5);
+          }
+          break;
+
+        case Action::Call:
+          if (action.toCall > 0) {
+            score += ACTION_SCALE * foldRate;
+            score += ACTION_SCALE * (fearRate - 0.5);
+          }
+          break;
+
+        case Action::Raise:
+        case Action::Allin:
+          score += ACTION_SCALE * (1.0 - 2 * effectiveBluffRate);
+          score += ACTION_SCALE * (0.5 - fearRate);
+          break;
+
+        default:
+          break;
+      }
+    }
+
+    weights.push_back(sigmoid(score));
   }
 
   return weights;

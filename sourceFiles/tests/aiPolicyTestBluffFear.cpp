@@ -7,6 +7,7 @@ class TestAIPolicy : public AIPolicy {
 public:
   using AIPolicy::opponents;
   using AIPolicy::actionHistory;
+  using AIPolicy::getWeights;
   using AIPolicy::updateOpponentModel;
 };
 
@@ -144,6 +145,65 @@ void testRevealHandsLearnsHistoryOnlyOnce() {
   assert(model.foldBeta == 2.0);
 }
 
+
+void testHighBluffRateRaiseProducesWeakRange() {
+  TestAIPolicy policy;
+
+  policy.playerIndex = 0;
+
+  auto& model = policy.opponents[1];
+
+  model.handWeight = 0.5;
+
+  model.bluffAlpha = 100.0;
+  model.bluffBeta = 1.0;
+
+  model.fearAlpha = 2.0;
+  model.fearBeta = 2.0;
+
+  DecisionContext context;
+  context.playerIndex = 0;
+  context.totalPlayers = 2;
+
+  context.actionHistory = {
+    {1, Action::Raise, 100, Street::River, 200, 50, 200}
+  };
+
+  const auto weights = policy.getWeights(context);
+
+  assert(weights.size() == 1);
+  assert(weights[0] < 0.5);
+}
+void testLowBluffRateRaiseProducesStrongRange() {
+  TestAIPolicy policy;
+
+  policy.playerIndex = 0;
+
+  auto& model = policy.opponents[1];
+
+  model.handWeight = 0.5;
+
+  // Very low bluff tendency.
+  model.bluffAlpha = 1.0;
+  model.bluffBeta = 100.0;
+
+  model.fearAlpha = 2.0;
+  model.fearBeta = 2.0;
+
+  DecisionContext context;
+  context.playerIndex = 0;
+  context.totalPlayers = 2;
+
+  context.actionHistory = {
+    {1, Action::Raise, 100, Street::River, 200, 50, 200}
+  };
+
+  const auto weights = policy.getWeights(context);
+
+  assert(weights.size() == 1);
+  assert(weights[0] > 0.5);
+}
+
 void testAIPolicyBluffFear() {
   std::cout << "Running AI Policy Bluff & Fear Tests\n";
 
@@ -153,4 +213,6 @@ void testAIPolicyBluffFear() {
   testStrongCallIncreasesFearAlpha();
   testStrongRaiseIncreasesFearBeta();
   testRevealHandsLearnsHistoryOnlyOnce();
+  testHighBluffRateRaiseProducesWeakRange();
+  testLowBluffRateRaiseProducesStrongRange();
 }
