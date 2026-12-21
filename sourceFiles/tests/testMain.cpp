@@ -1,5 +1,6 @@
 #include <iostream>
 
+void testDebugsMain();
 void coreTestsMain();
 void evaluatorTestsMain();
 void testBestHandsMain();
@@ -11,6 +12,8 @@ void testExpectedMain();
 void testAIpolicyMain();
 
 void runTests(){  
+  // testDebugsMain();
+  // return;
   coreTestsMain();
   evaluatorTestsMain();
   testBestHandsMain();

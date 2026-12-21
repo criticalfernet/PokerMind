@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 
 std::vector<Card> boardAtStreet(const std::vector<Card>& communityCards,Street street) {
   size_t count = 0;

@@ -165,8 +165,18 @@ void Simulator::beginBettingRound() {
 
     const int prevBet = player.bet;
     HandAction log = player.play(next+1,pot,currentBet,n,street,hands[player.handindex], actionHistory);
+
     actionHistory.push_back(log);
     const int contribution = player.bet - prevBet;
+
+    std::cout
+      << "Player " << next + 1
+      << " | Action: " << static_cast<int>(log.action)
+      << " | Contribution: " << contribution
+      << " | Bet: " << player.bet
+      << " | Stack: " << player.money
+      << " | Pot before: " << log.potBefore
+      << '\n';
 
     pot += contribution;
     player.totalBet += contribution;

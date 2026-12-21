@@ -15,6 +15,7 @@ ExpectedReturn expectedReturn(int totalPLayers, const Hand& hand, int pot, int t
   return {probability, expectedValue, netExpectedValue, breakEven, expectedValue > 0.0};
 }
 
+constexpr double RAISE_FOLD_FACTOR = 0.5;
 
 double expectedRaise(double probability,double pStrong, int pot,int toCall, int x,int opponents, double foldBase){
   if (probability < 0.0 || probability > 1.0 ||
@@ -29,7 +30,7 @@ double expectedRaise(double probability,double pStrong, int pot,int toCall, int 
   if (investment == 0) return 0.0;
 
   const double sizeFrac = static_cast<double>(x) / (pot+x);
-  const double perOpp = std::clamp(foldBase * sizeFrac, 0.0, 1.0);
+  const double perOpp = std::clamp(foldBase * sizeFrac*RAISE_FOLD_FACTOR, 0.0, 1.0);
   const double fold = std::pow(perOpp, opponents);
 
   const double evFold = pot - investment;
