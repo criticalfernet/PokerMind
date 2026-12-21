@@ -19,16 +19,21 @@ int playGame() {
     sim.addPlayer(500, std::make_unique<AIPolicy>());
   }
 
-  for(int i = 0; i <50; i++){
+  for(int i = 0; i <1000; i++){
     clearScreen();
     sim.playHand();
+
+    for (Player& player : sim.getPlayers()) {
+      if (player.money == 0)
+        player.money += 500;
+    }
   }
   return 0;
 }
 
 int main(){
-  // runTests();  
-  playGame();
+  runTests();
+  // playGame();
 
   return 0;
 }

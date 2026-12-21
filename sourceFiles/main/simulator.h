@@ -28,7 +28,7 @@ public:
   Street getStreet() const;
   const std::vector<Hand>& getHands() const;
   int getPot() const;
-  const std::vector<Player>& getPlayers() const;
+  std::vector<Player>& getPlayers();
   size_t activePlayerCount() const;
   size_t actingPlayerCount() const;
 

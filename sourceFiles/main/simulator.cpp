@@ -36,7 +36,7 @@ void Simulator::addPlayer(std::int64_t startingMoney, std::unique_ptr<DecisionPo
 Street Simulator::getStreet() const { return street; }
 const std::vector<Hand>& Simulator::getHands() const { return hands; }
 int Simulator::getPot() const { return pot; }
-const std::vector<Player>& Simulator::getPlayers() const { return players; }
+std::vector<Player>& Simulator::getPlayers() { return players; }
 
 size_t Simulator::activePlayerCount() const { 
   std::size_t count = 0;
